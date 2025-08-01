@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Crypto Blaster Game</title>
+  <style>
+    canvas {
+      border: 1px solid black;
+      display: block;
+      margin: 0 auto;
+    }
+    #controls {
+      text-align: center;
+      margin-top: 10px;
+    }
+    button {
+      padding: 10px 20px;
+      font-size: 18px;
+      margin: 5px;
+      border-radius: 10px;
+      border: none;
+      background-color: #1d75e5;
+      color: white;
+      cursor: pointer;
+    }
+    #ui {
+      text-align: center;
+      font-size: 24px;
+      margin-top: 10px;
+    }
+    #gameOverBox {
+      display: none;
+      text-align: center;
+      font-size: 32px;
+      color: red;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+<canvas id="gameCanvas" width="800" height="400"></canvas>
+<div id="ui">
+  <span id="score">Score: 0</span> | <span id="health">Health: 3</span> | <span id="level">Level: 1</span>
+</div>
+<div id="controls">
+  <button onclick="jump()">🪂 Jump</button>
+  <button onclick="shoot()">🔫 Shoot</button>
+</div>
+<div id="gameOverBox">💀 Game Over! Refresh to Restart</div>
+
+<script>
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  // Sound effects
+  const shootSound = new Audio('https://raw.githubusercontent.com/singlakrishna243-oss/Song/main/gun-shot-350315_wtD7wvg5.mp3');
+  const hitSound = new Audio('https://media1.vocaroo.com/mp3/19sLasLVoq87');
+  const gameOverSound = new Audio('https://audio-previews.elements.envatousercontent.com/files/316721707/preview.mp3');
+
+  // Load images
+  const ethImg = new Image();
+  ethImg.src = 'https://i.postimg.cc/FsGgFVpP/mxvm9qfdsbjhfzycqntl-removebg-preview.png';
+
+  const btcImg = new Image();
+  btcImg.src = 'https://i.postimg.cc/cCC1RZqt/free-bitcoin-character-cartoon-bitcoin-mascot-illustration-of-a-cute-bitcoin-character-mascot-free-v.png';
+
+  const backgroundImg = new Image();
+  backgroundImg.src = 'https://i.postimg.cc/kgbH2HHJ/1500x500.jpg';
+
+  const player = {
+    x: 50,
+    y: 300,
+    width: 80,
+    height: 80,
+    vy: 0,
+    gravity: 1.5,
+    jumpStrength: -20,
+    grounded: true,
+    health: 3
+  };
+
+  const bullets = [];
+  const enemies = [];
+  let score = 0;
+  let level = 1;
+  let gameOver = false;
+
+  function drawPlayer() {
+    ctx.drawImage(ethImg, player.x, player.y, player.width, player.height);
+  }
+
+  function jump() {
+    if (player.grounded) {
+      player.vy = player.jumpStrength;
+      player.grounded = false;
+    }
+  }
+
+  function shoot() {
+    shootSound.currentTime = 0;
+    shootSound.play();
+    bullets.push({
+      x: player.x + player.width,
+      y: player.y + player.height / 2 - 5,
+      width: 15,
+      height: 5,
+      speed: 10
+    });
+  }
+
+  function spawnEnemy() {
+    enemies.push({
+      x: canvas.width,
+      y: 300,
+      width: 80,
+      height: 80,
+      speed: 3 + level * 0.5,
+      logo: btcImg
+    });
+  }
+
+  function update() {
+    if (gameOver) return;
+
+    // Draw background image
+    ctx.drawImage(backgroundImg, 0, 0, canvas.width, canvas.height);
+
+    // Ground
+    ctx.fillStyle = '#f4a261';
+    ctx.fillRect(0, 350, canvas.width, 50);
+
+    // Player physics
+    player.vy += player.gravity;
+    player.y += player.vy;
+    if (player.y + player.height >= 350) {
+      player.y = 350 - player.height;
+      player.vy = 0;
+      player.grounded = true;
+    }
+    drawPlayer();
+
+    // Bullets
+    for (let i = bullets.length - 1; i >= 0; i--) {
+      bullets[i].x += bullets[i].speed;
+      ctx.fillStyle = 'blue';
+      ctx.fillRect(bullets[i].x, bullets[i].y, bullets[i].width, bullets[i].height);
+      if (bullets[i].x > canvas.width) {
+        bullets.splice(i, 1);
+      }
+    }
+
+    // Enemies
+    for (let i = enemies.length - 1; i >= 0; i--) {
+      const enemy = enemies[i];
+      enemy.x -= enemy.speed;
+      ctx.drawImage(enemy.logo, enemy.x, enemy.y, enemy.width, enemy.height);
+
+      // Player collision
+      if (
+        player.x < enemy.x + enemy.width &&
+        player.x + player.width > enemy.x &&
+        player.y < enemy.y + enemy.height &&
+        player.y + player.height > enemy.y
+      ) {
+        enemies.splice(i, 1);
+        player.health--;
+        document.getElementById("health").innerText = `Health: ${player.health}`;
+        if (player.health <= 0) {
+          gameOverSound.play();
+          gameOver = true;
+          document.getElementById("gameOverBox").style.display = 'block';
+        }
+        continue;
+      }
+
+      // Bullet collision
+      for (let j = bullets.length - 1; j >= 0; j--) {
+        const bullet = bullets[j];
+        if (
+          bullet.x < enemy.x + enemy.width &&
+          bullet.x + bullet.width > enemy.x &&
+          bullet.y < enemy.y + enemy.height &&
+          bullet.y + bullet.height > enemy.y
+        ) {
+          hitSound.currentTime = 0;
+          hitSound.play();
+          bullets.splice(j, 1);
+          enemies.splice(i, 1);
+          score++;
+          document.getElementById("score").innerText = `Score: ${score}`;
+
+          // Level up every 10 points
+          if (score % 10 === 0) {
+            level++;
+            document.getElementById("level").innerText = `Level: ${level}`;
+          }
+          break;
+        }
+      }
+
+      if (enemy.x + enemy.width < 0) {
+        enemies.splice(i, 1);
+      }
+    }
+
+    requestAnimationFrame(update);
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+      jump();
+    } else if (e.code === 'Enter') {
+      shoot();
+    }
+  });
+
+  setInterval(spawnEnemy, 2000);
+  update();
+</script>
+</body>
+</html>
